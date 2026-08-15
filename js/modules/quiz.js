@@ -26,7 +26,7 @@ export class QuizModule {
     this.score = 0;
     this.selectedOption = null;
     this.timer = null;
-    this.timeLeft = 900;
+    this.timeLeft = 1800;
 
     this.initEvents();
   }
@@ -45,7 +45,7 @@ export class QuizModule {
 
     this.currentIndex = 0;
     this.score = 0;
-    this.timeLeft = 900;
+    this.timeLeft = 1800;
     this.startTimer();
     this.renderQuestion();
   }
