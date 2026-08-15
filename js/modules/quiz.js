@@ -6,19 +6,23 @@ export class QuizModule {
     this.introCard = document.getElementById('quizIntro');
     this.playArea = document.getElementById('quizPlay');
     this.resultCard = document.getElementById('quizResult');
+
     this.startBtn = document.getElementById('startQuizBtn');
     this.nextBtn = document.getElementById('nextQuestionBtn');
     this.retryBtn = document.getElementById('retryQuizBtn');
+
     this.timerEl = document.getElementById('quizTimer');
     this.counterEl = document.getElementById('quizCounter');
     this.progressFill = document.getElementById('progressFill');
     this.questionContainer = document.getElementById('questionContainer');
     this.optionsContainer = document.getElementById('optionsContainer');
+
     this.resultScore = document.getElementById('resultScore');
     this.resultPercentage = document.getElementById('resultPercentage');
     this.resultFeedback = document.getElementById('resultFeedback');
     this.resultIcon = document.getElementById('resultIcon');
     this.levelButtons = document.querySelectorAll('.level-btn');
+
     this.selectedLevel = 'all';
     this.sessionQuestions = [];
     this.currentIndex = 0;
@@ -31,25 +35,51 @@ export class QuizModule {
   }
 
   initEvents() {
-    this.levelButtons.forEach(btn => {      btn.addEventListener('click', () => {
+    this.levelButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
         this.levelButtons.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         this.selectedLevel = btn.dataset.level;
         this.app.haptic('selection');
       });
     });
+
     this.startBtn.addEventListener('click', () => this.startQuiz());
     this.nextBtn.addEventListener('click', () => this.handleNext());
     this.retryBtn.addEventListener('click', () => this.resetQuiz());
   }
+
+  shuffleArray(arr) {
+    const array = [...arr];
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
   prepareQuestions() {
     let pool = allTests;
     if (this.selectedLevel === 'easy') pool = easyTests;
     else if (this.selectedLevel === 'medium') pool = mediumTests;
     else if (this.selectedLevel === 'hard') pool = hardTests;
 
-    const shuffled = [...pool].sort(() => 0.5 - Math.random());
-    this.sessionQuestions = shuffled.slice(0, 30);
+    const randomizedPool = this.shuffleArray(pool);
+    const selected = randomizedPool.slice(0, 30);
+
+    this.sessionQuestions = selected.map(q => {
+      const permutation = this.shuffleArray([0, 1, 2, 3]);
+      const newOptionsUz = permutation.map(idx => q.optionsUz[idx]);
+      const newOptionsRu = permutation.map(idx => q.optionsRu[idx]);
+      const newCorrect = permutation.indexOf(q.correct);
+
+      return {
+        ...q,
+        optionsUz: newOptionsUz,
+        optionsRu: newOptionsRu,
+        correct: newCorrect
+      };
+    });
   }
 
   startQuiz() {
@@ -58,6 +88,7 @@ export class QuizModule {
     this.introCard.classList.add('hidden');
     this.resultCard.classList.add('hidden');
     this.playArea.classList.remove('hidden');
+
     this.currentIndex = 0;
     this.score = 0;
     this.timeLeft = 1800;
@@ -70,7 +101,8 @@ export class QuizModule {
     this.timer = setInterval(() => {
       this.timeLeft--;
       const min = Math.floor(this.timeLeft / 60);
-      const sec = this.timeLeft % 60;this.timerEl.textContent = `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+      const sec = this.timeLeft % 60;
+      this.timerEl.textContent = `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
 
       if (this.timeLeft <= 0) {
         clearInterval(this.timer);
@@ -88,6 +120,7 @@ export class QuizModule {
     this.counterEl.textContent = `${this.currentIndex + 1} / ${this.sessionQuestions.length}`;
     this.progressFill.style.width = `${((this.currentIndex + 1) / this.sessionQuestions.length) * 100}%`;
     this.nextBtn.textContent = (this.currentIndex === this.sessionQuestions.length - 1) ? this.app.t('finishBtn') : this.app.t('nextBtn');
+
     this.questionContainer.textContent = `${this.currentIndex + 1}. ${lang === 'uz' ? q.questionUz : q.questionRu}`;
     const options = lang === 'uz' ? q.optionsUz : q.optionsRu;
 
@@ -96,19 +129,23 @@ export class QuizModule {
         ${String.fromCharCode(65 + i)}) ${opt}
       </button>
     `).join('');
+
     this.optionsContainer.querySelectorAll('.option-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         if (this.selectedOption !== null) return;
-        this.selectedOption = parseInt(btn.dataset.index);        this.app.haptic('selection');
+        this.selectedOption = parseInt(btn.dataset.index);
+        this.app.haptic('selection');
 
         const isCorrect = this.selectedOption === q.correct;
         if (isCorrect) {
           btn.classList.add('correct');
-          this.score++;          this.app.haptic('notification_success');
+          this.score++;
+          this.app.haptic('notification_success');
         } else {
           btn.classList.add('incorrect');
           const correctBtn = this.optionsContainer.querySelector(`[data-index="${q.correct}"]`);
-          if (correctBtn) correctBtn.classList.add('correct');          this.app.haptic('notification_error');
+          if (correctBtn) correctBtn.classList.add('correct');
+          this.app.haptic('notification_error');
         }
 
         this.nextBtn.disabled = false;
@@ -119,7 +156,8 @@ export class QuizModule {
   handleNext() {
     this.app.haptic('impact');
     if (this.currentIndex < this.sessionQuestions.length - 1) {
-      this.currentIndex++;      this.renderQuestion();
+      this.currentIndex++;
+      this.renderQuestion();
     } else {
       this.finishQuiz();
     }
@@ -138,13 +176,15 @@ export class QuizModule {
     this.resultPercentage.textContent = `${percent}%`;
 
     if (percent >= 85) {
-      this.resultIcon.textContent = '🥇';      this.resultFeedback.textContent = this.app.t('resExcellent');
+      this.resultIcon.textContent = '🥇';
+      this.resultFeedback.textContent = this.app.t('resExcellent');
     } else if (percent >= 55) {
       this.resultIcon.textContent = '🥈';
       this.resultFeedback.textContent = this.app.t('resGood');
     } else {
       this.resultIcon.textContent = '📚';
-      this.resultFeedback.textContent = this.app.t('resLow');    }
+      this.resultFeedback.textContent = this.app.t('resLow');
+    }
   }
 
   resetQuiz() {
