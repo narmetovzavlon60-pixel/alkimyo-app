@@ -25,87 +25,116 @@ export class CalculatorModule {
 
   initEvents() {
     this.calcFormulaBtn.addEventListener('click', () => this.calculateFormula());
-    this.formulaInput.addEventListener('keypress', (e) => {
+    this.formulaInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') this.calculateFormula();
     });
 
     this.calcGasBtn.addEventListener('click', () => this.calculateGas());
-    this.gasMolesInput.addEventListener('keypress', (e) => {
+    this.gasMolesInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') this.calculateGas();
     });
   }
 
   parseFormula(formula) {
-    const parseGroup = (str) => {
+    const parseSimple = (str) => {
       const counts = {};
-      const regex = /([A-Z][a-z]*)(\d*)/g;
-      let match;
-      while ((match = regex.exec(str)) !== null) {
-        const elem = match[1];
-        const count = parseInt(match[2] || "1", 10);
+      const reg = /([A-Z][a-z]*)(\d*)/g;
+      let m;
+      let matchedLength = 0;
+      while ((m = reg.exec(str)) !== null) {
+        matchedLength += m[0].length;
+        const elem = m[1];
+        const count = m[2] ? parseInt(m[2], 10) : 1;
         counts[elem] = (counts[elem] || 0) + count;
       }
+      if (matchedLength !== str.length) throw new Error("Invalid characters in subformula");
       return counts;
     };
 
     let f = formula.trim().replace(/\s+/g, '');
-    const bracketRegex = /\(([A-Za-z0-9]+)\)(\d*)/g;
-    
-    let resolved = f;
+    if (!f) throw new Error("Empty formula");
 
-    while (bracketRegex.test(resolved)) {
-      resolved = resolved.replace(bracketRegex, (match, inner, mult) => {
-        const multiplier = parseInt(mult || "1", 10);
-        const innerCounts = parseGroup(inner);
-        let expanded = '';
-        for (const [el, num] of Object.entries(innerCounts)) {
-          expanded += `${el}${num * multiplier}`;
+    // Handle crystal hydrates like CuSO4*5H2O or FeSO4.7H2O or CuSO4·5H2O
+    const hydrateParts = f.split(/[*·•.]/);
+    if (hydrateParts.length > 1) {
+      const mainCounts = this.parseFormula(hydrateParts[0]);
+      for (let i = 1; i < hydrateParts.length; i++) {
+        const part = hydrateParts[i];
+        const multMatch = part.match(/^(\d+)(.*)$/);
+        const multiplier = multMatch ? parseInt(multMatch[1], 10) : 1;
+        const subStr = multMatch ? multMatch[2] : part;
+        const subCounts = this.parseFormula(subStr || "H2O");
+        for (const [el, cnt] of Object.entries(subCounts)) {
+          mainCounts[el] = (mainCounts[el] || 0) + cnt * multiplier;
         }
-        return expanded;
-      });
+      }
+      return mainCounts;
     }
 
-    return parseGroup(resolved);
+    // Expand nested parentheses: (...), [...], {...}
+    let resolved = f.replace(/\[/g, '(').replace(/\]/g, ')').replace(/\{/g, '(').replace(/\}/g, ')');
+    
+    while (resolved.includes('(')) {
+      const openIdx = resolved.lastIndexOf('(');
+      const closeIdx = resolved.indexOf(')', openIdx);
+      if (closeIdx === -1) throw new Error("Mismatched parentheses");
+
+      const inner = resolved.substring(openIdx + 1, closeIdx);
+      const after = resolved.substring(closeIdx + 1);
+      const multMatch = after.match(/^(\d+)/);
+      const multiplier = multMatch ? parseInt(multMatch[1], 10) : 1;
+      const multLen = multMatch ? multMatch[1].length : 0;
+
+      const innerCounts = parseSimple(inner);
+      let expanded = '';
+      for (const [el, num] of Object.entries(innerCounts)) {
+        expanded += `${el}${num * multiplier}`;
+      }
+
+      resolved = resolved.substring(0, openIdx) + expanded + resolved.substring(closeIdx + 1 + multLen);
+    }
+
+    return parseSimple(resolved);
   }
 
   calculateFormula() {
-    const formula = this.formulaInput.value.trim();
-    if (!formula) return;
+    const rawFormula = this.formulaInput.value.trim();
+    if (!rawFormula) return;
 
     this.app.haptic('impact');
 
     try {
-      const counts = this.parseFormula(formula);
+      const counts = this.parseFormula(rawFormula);
       let totalMolarMass = 0;
-      let valid = true;
       const breakdown = [];
 
       for (const [elem, count] of Object.entries(counts)) {
         if (!this.atomicMassMap[elem]) {
-          valid = false;
-          break;
+          throw new Error(`Unknown element: ${elem}`);
         }
         const mass = this.atomicMassMap[elem] * count;
         totalMolarMass += mass;
       }
 
-      if (!valid || totalMolarMass === 0) {
-        alert(this.app.t('invalidFormula'));
-        return;
-      }
+      if (totalMolarMass <= 0) throw new Error("Zero mass");
 
       for (const [elem, count] of Object.entries(counts)) {
         const elemMass = this.atomicMassMap[elem] * count;
         const percent = ((elemMass / totalMolarMass) * 100).toFixed(2);
-        breakdown.push({ elem, count, mass: elemMass.toFixed(2), percent });
+        breakdown.push({
+          elem,
+          count,
+          mass: elemMass.toFixed(3),
+          percent
+        });
       }
 
-      this.resFormula.textContent = formula;
+      this.resFormula.textContent = rawFormula;
       this.resMass.textContent = `${totalMolarMass.toFixed(3)} g/mol`;
 
       this.compositionBreakdown.innerHTML = breakdown.map(item => `
         <div class="comp-item">
-          <span>${item.elem} (x${item.count}): ${item.mass} g/mol</span>
+          <span>${item.elem} (×${item.count}): ${item.mass} g/mol</span>
           <strong>${item.percent}%</strong>
         </div>
       `).join('');
