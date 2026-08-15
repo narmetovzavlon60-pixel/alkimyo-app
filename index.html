@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Al-Kimyo | DTM Kimyo</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="app-header">
+      <div class="header-left">
+        <span class="logo-icon">⚗️</span>
+        <div class="logo-text">
+          <h1>Al-Kimyo</h1>
+          <span class="sub-text" data-i18n="appSubtitle">DTM Tayyorgarlik</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <button id="langToggle" class="btn-lang">UZ / RU</button>
+      </div>
+    </header>
+
+    <main class="content-container">
+      <section id="tab-table" class="tab-content active">
+        <div class="section-controls">
+          <input type="text" id="elementSearch" class="search-input" placeholder="Qidiruv (H, 1, Vodorod)..." data-i18n-placeholder="searchPlaceholder">
+          <div class="filter-chips">
+            <button class="chip active" data-filter="all" data-i18n="filterAll">Barchasi</button>
+            <button class="chip" data-filter="metal" data-i18n="filterMetals">Metall</button>
+            <button class="chip" data-filter="nonmetal" data-i18n="filterNonMetals">Nometall</button>
+            <button class="chip" data-filter="gas" data-i18n="filterGases">Inert gaz</button>
+          </div>
+        </div>
+        <div id="elementsGrid" class="elements-grid"></div>
+      </section>
+
+      <section id="tab-quiz" class="tab-content">
+        <div id="quizIntro" class="quiz-card card-intro">
+          <h2 data-i18n="dtmTitle">DTM Standart Test</h2>
+          <p data-i18n="dtmDesc">Kimyo fanidan Bilimni baholash agentligi (DTM) talablari asosidagi sinov testi.</p>
+          <div class="quiz-meta-grid">
+            <div class="meta-item">
+              <span class="meta-icon">⏱️</span>
+              <span data-i18n="quizTime">15 daqiqa</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-icon">❓</span>
+              <span data-i18n="quizCount">10 ta savol</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-icon">🎯</span>
+              <span data-i18n="quizScore">31.0 ball</span>
+            </div>
+          </div>
+          <button id="startQuizBtn" class="btn-primary" data-i18n="startQuiz">Testni Boshlash</button>
+        </div>
+
+        <div id="quizPlay" class="quiz-play-area hidden">
+          <div class="quiz-topbar">
+            <span id="quizTimer" class="timer-badge">15:00</span>
+            <span id="quizCounter" class="counter-badge">1 / 10</span>
+          </div>
+          <div class="progress-bar">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+          <div id="questionContainer" class="question-container"></div>
+          <div id="optionsContainer" class="options-container"></div>
+          <div class="quiz-nav">
+            <button id="nextQuestionBtn" class="btn-primary" disabled data-i18n="nextBtn">Keyingisi</button>
+          </div>
+        </div>
+
+        <div id="quizResult" class="quiz-result-card hidden">
+          <div class="result-icon" id="resultIcon">🏆</div>
+          <h2 data-i18n="resultTitle">Natija</h2>
+          <div class="result-score-block">
+            <div id="resultScore" class="score-main">0 / 10</div>
+            <div id="resultPercentage" class="score-sub">0%</div>
+          </div>
+          <div id="resultFeedback" class="result-feedback"></div>
+          <button id="retryQuizBtn" class="btn-primary" data-i18n="retryQuiz">Qayta topshirish</button>
+        </div>
+      </section>
+
+      <section id="tab-calculator" class="tab-content">
+        <div class="card-calculator">
+          <h2 data-i18n="calcTitle">Molyar Massa Kalkulyatori</h2>
+          <p class="section-desc" data-i18n="calcDesc">Kimyoviy formula kiriting (masalan: H2SO4, Fe2(SO4)3, Ca(OH)2):</p>
+          <div class="calc-input-wrapper">
+            <input type="text" id="formulaInput" class="search-input" placeholder="H2SO4">
+            <button id="calcFormulaBtn" class="btn-calc" data-i18n="calcBtn">Hisoblash</button>
+          </div>
+          <div id="formulaResult" class="calc-result hidden">
+            <div class="result-row">
+              <span data-i18n="formulaLabel">Formula:</span>
+              <strong id="resFormula">-</strong>
+            </div>
+            <div class="result-row">
+              <span data-i18n="molarMassLabel">Molyar massa (M):</span>
+              <strong id="resMass">-</strong>
+            </div>
+            <div id="compositionBreakdown" class="composition-list"></div>
+          </div>
+        </div>
+
+        <div class="card-calculator secondary">
+          <h2 data-i18n="gasCalcTitle">Gazlar Hajmi (n.sh.)</h2>
+          <div class="calc-input-wrapper">
+            <input type="number" id="gasMolesInput" class="search-input" placeholder="Modda miqdori (mol)" step="any">
+            <button id="calcGasBtn" class="btn-calc" data-i18n="calcBtn">Hisoblash</button>
+          </div>
+          <div id="gasResult" class="calc-result hidden">
+            <div class="result-row">
+              <span data-i18n="volumeLabel">Hajm (V):</span>
+              <strong id="resVolume">-</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-formulas" class="tab-content">
+        <div class="section-controls">
+          <input type="text" id="reactionSearch" class="search-input" placeholder="Reaksiya yoki formulani qidiring..." data-i18n-placeholder="searchReactionPlaceholder">
+        </div>
+        <div class="formula-section-title" data-i18n="reactionsTitle">Muhim Reaksiyalar (DTM)</div>
+        <div id="reactionsList" class="reactions-list"></div>
+        <div class="formula-section-title" data-i18n="formulasTitle">Asosiy Formulalar</div>
+        <div id="formulasList" class="formulas-list"></div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="tab-table">
+        <span class="nav-icon">🔬</span>
+        <span class="nav-label" data-i18n="navElements">Jadval</span>
+      </button>
+      <button class="nav-item" data-tab="tab-quiz">
+        <span class="nav-icon">📝</span>
+        <span class="nav-label" data-i18n="navQuiz">Test DTM</span>
+      </button>
+      <button class="nav-item" data-tab="tab-calculator">
+        <span class="nav-icon">🧮</span>
+        <span class="nav-label" data-i18n="navCalc">Kalkulyator</span>
+      </button>
+      <button class="nav-item" data-tab="tab-formulas">
+        <span class="nav-icon">📚</span>
+        <span class="nav-label" data-i18n="navFormulas">Reaksiyalar</span>
+      </button>
+    </nav>
+
+    <div id="elementModal" class="modal hidden">
+      <div class="modal-overlay" id="modalOverlay"></div>
+      <div class="modal-body">
+        <button class="modal-close" id="modalClose">&times;</button>
+        <div id="modalContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

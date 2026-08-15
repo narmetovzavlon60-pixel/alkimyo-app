@@ -1,0 +1,12 @@
+{
+  "name": "alkimyo-app",
+  "version": "1.0.0",
+  "description": "Telegram Mini App for Chemistry (DTM Uzbekistan)",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "keywords": ["telegram-mini-app", "chemistry", "dtm", "uzbekistan"],
+  "author": "Al-Kimyo Team",
+  "license": "MIT"
+}
