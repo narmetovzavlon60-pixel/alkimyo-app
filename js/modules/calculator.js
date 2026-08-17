@@ -35,6 +35,9 @@ export class CalculatorModule {
     });
   }
 
+  static MAX_FORMULA_LENGTH = 120;
+  static ALLOWED_FORMULA_CHARS = /^[A-Za-z0-9()\[\]{}*·•.\s]+$/;
+
   parseFormula(formula) {
     const parseSimple = (str) => {
       const counts = {};
@@ -53,6 +56,8 @@ export class CalculatorModule {
 
     let f = formula.trim().replace(/\s+/g, '');
     if (!f) throw new Error("Empty formula");
+    if (f.length > CalculatorModule.MAX_FORMULA_LENGTH) throw new Error("Formula too long");
+    if (!CalculatorModule.ALLOWED_FORMULA_CHARS.test(f)) throw new Error("Invalid characters in formula");
 
     // Handle crystal hydrates like CuSO4*5H2O or FeSO4.7H2O or CuSO4·5H2O
     const hydrateParts = f.split(/[*·•.]/);
@@ -132,12 +137,16 @@ export class CalculatorModule {
       this.resFormula.textContent = rawFormula;
       this.resMass.textContent = `${totalMolarMass.toFixed(3)} g/mol`;
 
-      this.compositionBreakdown.innerHTML = breakdown.map(item => `
-        <div class="comp-item">
-          <span>${item.elem} (×${item.count}): ${item.mass} g/mol</span>
-          <strong>${item.percent}%</strong>
-        </div>
-      `).join('');
+      this.compositionBreakdown.replaceChildren(...breakdown.map(item => {
+        const row = document.createElement('div');
+        row.className = 'comp-item';
+        const label = document.createElement('span');
+        label.textContent = `${item.elem} (×${item.count}): ${item.mass} g/mol`;
+        const percent = document.createElement('strong');
+        percent.textContent = `${item.percent}%`;
+        row.append(label, percent);
+        return row;
+      }));
 
       this.formulaResult.classList.remove('hidden');
     } catch (e) {

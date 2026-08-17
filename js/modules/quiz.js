@@ -124,11 +124,13 @@ export class QuizModule {
     this.questionContainer.textContent = `${this.currentIndex + 1}. ${lang === 'uz' ? q.questionUz : q.questionRu}`;
     const options = lang === 'uz' ? q.optionsUz : q.optionsRu;
 
-    this.optionsContainer.innerHTML = options.map((opt, i) => `
-      <button class="option-btn" data-index="${i}">
-        ${String.fromCharCode(65 + i)}) ${opt}
-      </button>
-    `).join('');
+    this.optionsContainer.replaceChildren(...options.map((opt, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'option-btn';
+      btn.dataset.index = String(i);
+      btn.textContent = `${String.fromCharCode(65 + i)}) ${opt}`;
+      return btn;
+    }));
 
     this.optionsContainer.querySelectorAll('.option-btn').forEach(btn => {
       btn.addEventListener('click', () => {
