@@ -1,22 +1,38 @@
 import { elementsData } from '../data/elements.js';
+import { getRequiredElement } from '../utils/dom.js';
+
+export class FormulaError extends Error {
+  constructor(messageKey, detail) {
+    super(detail ? `${messageKey} (${detail})` : messageKey);
+    this.name = 'FormulaError';
+    this.messageKey = messageKey;
+    this.detail = detail;
+  }
+}
 
 export class CalculatorModule {
   constructor(app) {
     this.app = app;
-    this.formulaInput = document.getElementById('formulaInput');
-    this.calcFormulaBtn = document.getElementById('calcFormulaBtn');
-    this.formulaResult = document.getElementById('formulaResult');
-    this.resFormula = document.getElementById('resFormula');
-    this.resMass = document.getElementById('resMass');
-    this.compositionBreakdown = document.getElementById('compositionBreakdown');
+    this.formulaInput = getRequiredElement('formulaInput', 'CalculatorModule');
+    this.calcFormulaBtn = getRequiredElement('calcFormulaBtn', 'CalculatorModule');
+    this.formulaResult = getRequiredElement('formulaResult', 'CalculatorModule');
+    this.formulaError = getRequiredElement('formulaError', 'CalculatorModule');
+    this.resFormula = getRequiredElement('resFormula', 'CalculatorModule');
+    this.resMass = getRequiredElement('resMass', 'CalculatorModule');
+    this.compositionBreakdown = getRequiredElement('compositionBreakdown', 'CalculatorModule');
 
-    this.gasMolesInput = document.getElementById('gasMolesInput');
-    this.calcGasBtn = document.getElementById('calcGasBtn');
-    this.gasResult = document.getElementById('gasResult');
-    this.resVolume = document.getElementById('resVolume');
+    this.gasMolesInput = getRequiredElement('gasMolesInput', 'CalculatorModule');
+    this.calcGasBtn = getRequiredElement('calcGasBtn', 'CalculatorModule');
+    this.gasResult = getRequiredElement('gasResult', 'CalculatorModule');
+    this.gasError = getRequiredElement('gasError', 'CalculatorModule');
+    this.resVolume = getRequiredElement('resVolume', 'CalculatorModule');
 
     this.atomicMassMap = {};
     elementsData.forEach(e => {
+      if (typeof e.mass !== 'number' || !Number.isFinite(e.mass) || e.mass <= 0) {
+        console.warn(`Element "${e.symbol}" has an unusable atomic mass, skipping it in the calculator:`, e.mass);
+        return;
+      }
       this.atomicMassMap[e.symbol] = e.mass;
     });
 
@@ -47,12 +63,14 @@ export class CalculatorModule {
         const count = m[2] ? parseInt(m[2], 10) : 1;
         counts[elem] = (counts[elem] || 0) + count;
       }
-      if (matchedLength !== str.length) throw new Error("Invalid characters in subformula");
+      if (matchedLength !== str.length) {
+        throw new FormulaError('errInvalidCharacters', str);
+      }
       return counts;
     };
 
     let f = formula.trim().replace(/\s+/g, '');
-    if (!f) throw new Error("Empty formula");
+    if (!f) throw new FormulaError('errEmptyFormula');
 
     // Handle crystal hydrates like CuSO4*5H2O or FeSO4.7H2O or CuSO4·5H2O
     const hydrateParts = f.split(/[*·•.]/);
@@ -73,11 +91,11 @@ export class CalculatorModule {
 
     // Expand nested parentheses: (...), [...], {...}
     let resolved = f.replace(/\[/g, '(').replace(/\]/g, ')').replace(/\{/g, '(').replace(/\}/g, ')');
-    
+
     while (resolved.includes('(')) {
       const openIdx = resolved.lastIndexOf('(');
       const closeIdx = resolved.indexOf(')', openIdx);
-      if (closeIdx === -1) throw new Error("Mismatched parentheses");
+      if (closeIdx === -1) throw new FormulaError('errMismatchedParens', formula);
 
       const inner = resolved.substring(openIdx + 1, closeIdx);
       const after = resolved.substring(closeIdx + 1);
@@ -94,40 +112,39 @@ export class CalculatorModule {
       resolved = resolved.substring(0, openIdx) + expanded + resolved.substring(closeIdx + 1 + multLen);
     }
 
+    if (resolved.includes(')')) throw new FormulaError('errMismatchedParens', formula);
+
     return parseSimple(resolved);
+  }
+
+  computeMolarMass(counts) {
+    let totalMolarMass = 0;
+    for (const [elem, count] of Object.entries(counts)) {
+      const atomicMass = this.atomicMassMap[elem];
+      if (atomicMass === undefined) throw new FormulaError('errUnknownElement', elem);
+      totalMolarMass += atomicMass * count;
+    }
+    if (totalMolarMass <= 0) throw new FormulaError('errZeroMass');
+    return totalMolarMass;
   }
 
   calculateFormula() {
     const rawFormula = this.formulaInput.value.trim();
-    if (!rawFormula) return;
-
     this.app.haptic('impact');
 
     try {
       const counts = this.parseFormula(rawFormula);
-      let totalMolarMass = 0;
-      const breakdown = [];
+      const totalMolarMass = this.computeMolarMass(counts);
 
-      for (const [elem, count] of Object.entries(counts)) {
-        if (!this.atomicMassMap[elem]) {
-          throw new Error(`Unknown element: ${elem}`);
-        }
-        const mass = this.atomicMassMap[elem] * count;
-        totalMolarMass += mass;
-      }
-
-      if (totalMolarMass <= 0) throw new Error("Zero mass");
-
-      for (const [elem, count] of Object.entries(counts)) {
+      const breakdown = Object.entries(counts).map(([elem, count]) => {
         const elemMass = this.atomicMassMap[elem] * count;
-        const percent = ((elemMass / totalMolarMass) * 100).toFixed(2);
-        breakdown.push({
+        return {
           elem,
           count,
           mass: elemMass.toFixed(3),
-          percent
-        });
-      }
+          percent: ((elemMass / totalMolarMass) * 100).toFixed(2)
+        };
+      });
 
       this.resFormula.textContent = rawFormula;
       this.resMass.textContent = `${totalMolarMass.toFixed(3)} g/mol`;
@@ -139,19 +156,57 @@ export class CalculatorModule {
         </div>
       `).join('');
 
+      this.hideError(this.formulaError);
       this.formulaResult.classList.remove('hidden');
-    } catch (e) {
-      alert(this.app.t('invalidFormula'));
+    } catch (error) {
+      this.formulaResult.classList.add('hidden');
+
+      if (error instanceof FormulaError) {
+        const detail = error.detail ? `: ${error.detail}` : '';
+        this.showError(this.formulaError, `${this.app.t(error.messageKey)}${detail}`);
+        this.app.haptic('notification_error');
+        return;
+      }
+
+      // Unexpected failure: report it to the user, then let it propagate so it is not lost.
+      console.error(`Molar mass calculation failed for "${rawFormula}":`, error);
+      this.showError(this.formulaError, this.app.t('errCalcFailed'));
+      this.app.haptic('notification_error');
+      throw error;
     }
   }
 
   calculateGas() {
-    const moles = parseFloat(this.gasMolesInput.value);
-    if (isNaN(moles) || moles <= 0) return;
-
+    const raw = this.gasMolesInput.value.trim();
     this.app.haptic('impact');
+
+    if (!raw) {
+      this.gasResult.classList.add('hidden');
+      this.showError(this.gasError, this.app.t('errEmptyMoles'));
+      return;
+    }
+
+    const moles = Number(raw);
+    if (!Number.isFinite(moles) || moles <= 0) {
+      this.gasResult.classList.add('hidden');
+      this.showError(this.gasError, this.app.t('errInvalidMoles'));
+      this.app.haptic('notification_error');
+      return;
+    }
+
     const volume = (moles * 22.4).toFixed(3);
     this.resVolume.textContent = `${volume} Litr (dm³)`;
+    this.hideError(this.gasError);
     this.gasResult.classList.remove('hidden');
+  }
+
+  showError(el, message) {
+    el.textContent = message;
+    el.classList.remove('hidden');
+  }
+
+  hideError(el) {
+    el.textContent = '';
+    el.classList.add('hidden');
   }
 }

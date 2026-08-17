@@ -9,6 +9,7 @@
 </head>
 <body>
   <div id="app">
+    <div id="appError" class="app-error hidden" role="alert"></div>
     <header class="app-header">
       <div class="header-left">
         <span class="logo-icon">⚗️</span>
@@ -60,6 +61,7 @@
               <span data-i18n="quizScore">93.0 ball</span>
             </div>
           </div>
+          <div id="quizError" class="inline-error hidden" role="alert"></div>
           <button id="startQuizBtn" class="btn-primary" data-i18n="startQuiz">Testni Boshlash</button>
         </div>
 
@@ -98,6 +100,7 @@
             <input type="text" id="formulaInput" class="search-input" placeholder="H2SO4">
             <button id="calcFormulaBtn" class="btn-calc" data-i18n="calcBtn">Hisoblash</button>
           </div>
+          <div id="formulaError" class="inline-error hidden" role="alert"></div>
           <div id="formulaResult" class="calc-result hidden">
             <div class="result-row">
               <span data-i18n="formulaLabel">Formula:</span>
@@ -117,6 +120,7 @@
             <input type="number" id="gasMolesInput" class="search-input" placeholder="Modda miqdori (mol)" step="any">
             <button id="calcGasBtn" class="btn-calc" data-i18n="calcBtn">Hisoblash</button>
           </div>
+          <div id="gasError" class="inline-error hidden" role="alert"></div>
           <div id="gasResult" class="calc-result hidden">
             <div class="result-row">
               <span data-i18n="volumeLabel">Hajm (V):</span>

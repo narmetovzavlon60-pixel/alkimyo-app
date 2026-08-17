@@ -1,15 +1,16 @@
 import { elementsData } from '../data/elements.js';
+import { getRequiredElement, getRequiredElements } from '../utils/dom.js';
 
 export class TableModule {
   constructor(app) {
     this.app = app;
-    this.container = document.getElementById('elementsGrid');
-    this.searchInput = document.getElementById('elementSearch');
-    this.filterChips = document.querySelectorAll('.chip');
-    this.modal = document.getElementById('elementModal');
-    this.modalOverlay = document.getElementById('modalOverlay');
-    this.modalClose = document.getElementById('modalClose');
-    this.modalContent = document.getElementById('modalContent');
+    this.container = getRequiredElement('elementsGrid', 'TableModule');
+    this.searchInput = getRequiredElement('elementSearch', 'TableModule');
+    this.filterChips = getRequiredElements('.chip', 'TableModule');
+    this.modal = getRequiredElement('elementModal', 'TableModule');
+    this.modalOverlay = getRequiredElement('modalOverlay', 'TableModule');
+    this.modalClose = getRequiredElement('modalClose', 'TableModule');
+    this.modalContent = getRequiredElement('modalContent', 'TableModule');
     this.currentFilter = 'all';
     this.searchQuery = '';
 
@@ -51,7 +52,7 @@ export class TableModule {
     this.container.innerHTML = filtered.map(elem => `
       <div class="element-card ${elem.type}" data-num="${elem.number}">
         <span class="element-number">${elem.number}</span>
-        <span class="element-mass">${elem.mass.toFixed(1)}</span>
+        <span class="element-mass">${this.formatMass(elem)}</span>
         <span class="element-symbol">${elem.symbol}</span>
         <span class="element-name">${lang === 'uz' ? elem.nameUz : elem.nameRu}</span>
       </div>
@@ -59,15 +60,30 @@ export class TableModule {
 
     this.container.querySelectorAll('.element-card').forEach(card => {
       card.addEventListener('click', () => {
-        const num = parseInt(card.dataset.num);
+        const num = parseInt(card.dataset.num, 10);
+        if (Number.isNaN(num)) {
+          console.error(`Element card has an invalid atomic number: "${card.dataset.num}"`);
+          return;
+        }
         this.openModal(num);
       });
     });
   }
 
+  formatMass(elem) {
+    if (typeof elem.mass !== 'number' || !Number.isFinite(elem.mass)) {
+      console.warn(`Element "${elem.symbol}" has no usable atomic mass:`, elem.mass);
+      return '—';
+    }
+    return elem.mass.toFixed(1);
+  }
+
   openModal(atomicNumber) {
     const elem = elementsData.find(e => e.number === atomicNumber);
-    if (!elem) return;
+    if (!elem) {
+      console.error(`No element found with atomic number ${atomicNumber}`);
+      return;
+    }
 
     this.app.haptic('impact');
     const t = this.app.t.bind(this.app);
