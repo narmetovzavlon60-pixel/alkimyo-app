@@ -5,7 +5,7 @@ import { QuizModule } from './modules/quiz.js';
 import { reactionsData } from './data/reactions.js';
 import { formulasData } from './data/formulas.js';
 
-class App {
+export class App {
   constructor() {
     this.tg = window.Telegram?.WebApp || null;
     this.currentLang = localStorage.getItem('alkimyo_lang') || 'uz';

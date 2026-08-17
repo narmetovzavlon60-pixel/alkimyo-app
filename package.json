@@ -3,10 +3,24 @@
   "version": "1.0.0",
   "description": "Telegram Mini App for Chemistry (DTM Uzbekistan)",
   "main": "index.html",
+  "type": "module",
   "scripts": {
-    "start": "npx serve ."
+    "start": "npx serve .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage"
   },
-  "keywords": ["telegram-mini-app", "chemistry", "dtm", "uzbekistan"],
+  "keywords": [
+    "telegram-mini-app",
+    "chemistry",
+    "dtm",
+    "uzbekistan"
+  ],
   "author": "Al-Kimyo Team",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@vitest/coverage-v8": "^4.1.10",
+    "jsdom": "^26.1.0",
+    "vitest": "^4.1.10"
+  }
 }
