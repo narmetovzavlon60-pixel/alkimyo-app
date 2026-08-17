@@ -1,15 +1,17 @@
 import { elementsData } from '../data/elements.js';
+import { byId, queryAll, show, hide, initToggleGroup } from '../utils/dom.js';
+import { localized } from '../utils/lang.js';
 
 export class TableModule {
   constructor(app) {
     this.app = app;
-    this.container = document.getElementById('elementsGrid');
-    this.searchInput = document.getElementById('elementSearch');
-    this.filterChips = document.querySelectorAll('.chip');
-    this.modal = document.getElementById('elementModal');
-    this.modalOverlay = document.getElementById('modalOverlay');
-    this.modalClose = document.getElementById('modalClose');
-    this.modalContent = document.getElementById('modalContent');
+    this.container = byId('elementsGrid');
+    this.searchInput = byId('elementSearch');
+    this.filterChips = queryAll('.chip');
+    this.modal = byId('elementModal');
+    this.modalOverlay = byId('modalOverlay');
+    this.modalClose = byId('modalClose');
+    this.modalContent = byId('modalContent');
     this.currentFilter = 'all';
     this.searchQuery = '';
 
@@ -23,14 +25,10 @@ export class TableModule {
       this.render();
     });
 
-    this.filterChips.forEach(chip => {
-      chip.addEventListener('click', () => {
-        this.filterChips.forEach(c => c.classList.remove('active'));
-        chip.classList.add('active');
-        this.currentFilter = chip.dataset.filter;
-        this.app.haptic('selection');
-        this.render();
-      });
+    initToggleGroup(this.filterChips, (chip) => {
+      this.currentFilter = chip.dataset.filter;
+      this.app.haptic('selection');
+      this.render();
     });
 
     this.modalOverlay.addEventListener('click', () => this.closeModal());
@@ -40,7 +38,7 @@ export class TableModule {
   render() {
     const lang = this.app.currentLang;
     const filtered = elementsData.filter(elem => {
-      const name = lang === 'uz' ? elem.nameUz.toLowerCase() : elem.nameRu.toLowerCase();
+      const name = localized(elem, 'name', lang).toLowerCase();
       const matchSearch = elem.symbol.toLowerCase().includes(this.searchQuery) ||
                           elem.number.toString() === this.searchQuery ||
                           name.includes(this.searchQuery);
@@ -53,11 +51,11 @@ export class TableModule {
         <span class="element-number">${elem.number}</span>
         <span class="element-mass">${elem.mass.toFixed(1)}</span>
         <span class="element-symbol">${elem.symbol}</span>
-        <span class="element-name">${lang === 'uz' ? elem.nameUz : elem.nameRu}</span>
+        <span class="element-name">${localized(elem, 'name', lang)}</span>
       </div>
     `).join('');
 
-    this.container.querySelectorAll('.element-card').forEach(card => {
+    queryAll('.element-card', this.container).forEach(card => {
       card.addEventListener('click', () => {
         const num = parseInt(card.dataset.num);
         this.openModal(num);
@@ -80,7 +78,7 @@ export class TableModule {
           <div class="elem-large-num">№ ${elem.number}</div>
         </div>
         <div>
-          <h2 style="font-size: 20px; font-weight: 700;">${lang === 'uz' ? elem.nameUz : elem.nameRu}</h2>
+          <h2 style="font-size: 20px; font-weight: 700;">${localized(elem, 'name', lang)}</h2>
           <span style="color: var(--hint-color); font-size: 13px;">${t('molarMassLabel')} ${elem.mass} g/mol</span>
         </div>
       </div>
@@ -108,14 +106,14 @@ export class TableModule {
       </table>
       <div style="margin-top: 16px; font-size: 13px; line-height: 1.4; color: var(--text-color);">
         <strong style="color: var(--accent-color);">${t('description')}:</strong>
-        <p style="margin-top: 4px;">${lang === 'uz' ? elem.descUz : elem.descRu}</p>
+        <p style="margin-top: 4px;">${localized(elem, 'desc', lang)}</p>
       </div>
     `;
 
-    this.modal.classList.remove('hidden');
+    show(this.modal);
   }
 
   closeModal() {
-    this.modal.classList.add('hidden');
+    hide(this.modal);
   }
 }

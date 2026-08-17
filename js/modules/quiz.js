@@ -1,27 +1,29 @@
 import { allTests, easyTests, mediumTests, hardTests } from '../data/tests/index.js';
+import { byId, queryAll, show, hide, initToggleGroup } from '../utils/dom.js';
+import { localized } from '../utils/lang.js';
 
 export class QuizModule {
   constructor(app) {
     this.app = app;
-    this.introCard = document.getElementById('quizIntro');
-    this.playArea = document.getElementById('quizPlay');
-    this.resultCard = document.getElementById('quizResult');
+    this.introCard = byId('quizIntro');
+    this.playArea = byId('quizPlay');
+    this.resultCard = byId('quizResult');
 
-    this.startBtn = document.getElementById('startQuizBtn');
-    this.nextBtn = document.getElementById('nextQuestionBtn');
-    this.retryBtn = document.getElementById('retryQuizBtn');
+    this.startBtn = byId('startQuizBtn');
+    this.nextBtn = byId('nextQuestionBtn');
+    this.retryBtn = byId('retryQuizBtn');
 
-    this.timerEl = document.getElementById('quizTimer');
-    this.counterEl = document.getElementById('quizCounter');
-    this.progressFill = document.getElementById('progressFill');
-    this.questionContainer = document.getElementById('questionContainer');
-    this.optionsContainer = document.getElementById('optionsContainer');
+    this.timerEl = byId('quizTimer');
+    this.counterEl = byId('quizCounter');
+    this.progressFill = byId('progressFill');
+    this.questionContainer = byId('questionContainer');
+    this.optionsContainer = byId('optionsContainer');
 
-    this.resultScore = document.getElementById('resultScore');
-    this.resultPercentage = document.getElementById('resultPercentage');
-    this.resultFeedback = document.getElementById('resultFeedback');
-    this.resultIcon = document.getElementById('resultIcon');
-    this.levelButtons = document.querySelectorAll('.level-btn');
+    this.resultScore = byId('resultScore');
+    this.resultPercentage = byId('resultPercentage');
+    this.resultFeedback = byId('resultFeedback');
+    this.resultIcon = byId('resultIcon');
+    this.levelButtons = queryAll('.level-btn');
 
     this.selectedLevel = 'all';
     this.sessionQuestions = [];
@@ -35,13 +37,9 @@ export class QuizModule {
   }
 
   initEvents() {
-    this.levelButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        this.levelButtons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        this.selectedLevel = btn.dataset.level;
-        this.app.haptic('selection');
-      });
+    initToggleGroup(this.levelButtons, (btn) => {
+      this.selectedLevel = btn.dataset.level;
+      this.app.haptic('selection');
     });
 
     this.startBtn.addEventListener('click', () => this.startQuiz());
@@ -85,9 +83,9 @@ export class QuizModule {
   startQuiz() {
     this.app.haptic('impact');
     this.prepareQuestions();
-    this.introCard.classList.add('hidden');
-    this.resultCard.classList.add('hidden');
-    this.playArea.classList.remove('hidden');
+    hide(this.introCard);
+    hide(this.resultCard);
+    show(this.playArea);
 
     this.currentIndex = 0;
     this.score = 0;
@@ -121,8 +119,8 @@ export class QuizModule {
     this.progressFill.style.width = `${((this.currentIndex + 1) / this.sessionQuestions.length) * 100}%`;
     this.nextBtn.textContent = (this.currentIndex === this.sessionQuestions.length - 1) ? this.app.t('finishBtn') : this.app.t('nextBtn');
 
-    this.questionContainer.textContent = `${this.currentIndex + 1}. ${lang === 'uz' ? q.questionUz : q.questionRu}`;
-    const options = lang === 'uz' ? q.optionsUz : q.optionsRu;
+    this.questionContainer.textContent = `${this.currentIndex + 1}. ${localized(q, 'question', lang)}`;
+    const options = localized(q, 'options', lang);
 
     this.optionsContainer.innerHTML = options.map((opt, i) => `
       <button class="option-btn" data-index="${i}">
@@ -130,7 +128,7 @@ export class QuizModule {
       </button>
     `).join('');
 
-    this.optionsContainer.querySelectorAll('.option-btn').forEach(btn => {
+    queryAll('.option-btn', this.optionsContainer).forEach(btn => {
       btn.addEventListener('click', () => {
         if (this.selectedOption !== null) return;
         this.selectedOption = parseInt(btn.dataset.index);
@@ -165,8 +163,8 @@ export class QuizModule {
 
   finishQuiz() {
     clearInterval(this.timer);
-    this.playArea.classList.add('hidden');
-    this.resultCard.classList.remove('hidden');
+    hide(this.playArea);
+    show(this.resultCard);
 
     const total = this.sessionQuestions.length;
     const percent = Math.round((this.score / total) * 100);
@@ -188,7 +186,7 @@ export class QuizModule {
   }
 
   resetQuiz() {
-    this.resultCard.classList.add('hidden');
-    this.introCard.classList.remove('hidden');
+    hide(this.resultCard);
+    show(this.introCard);
   }
 }
