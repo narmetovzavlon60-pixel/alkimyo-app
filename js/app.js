@@ -4,11 +4,16 @@ import { CalculatorModule } from './modules/calculator.js';
 import { QuizModule } from './modules/quiz.js';
 import { reactionsData } from './data/reactions.js';
 import { formulasData } from './data/formulas.js';
+import { getRequiredElement } from './utils/dom.js';
+import { readStoredValue, writeStoredValue } from './utils/storage.js';
+
+const DEFAULT_LANG = 'uz';
+const LANG_STORAGE_KEY = 'alkimyo_lang';
 
 class App {
   constructor() {
     this.tg = window.Telegram?.WebApp || null;
-    this.currentLang = localStorage.getItem('alkimyo_lang') || 'uz';
+    this.currentLang = this.resolveLang(readStoredValue(LANG_STORAGE_KEY));
     this.initTelegram();
     this.initNav();
     this.initI18n();
@@ -21,18 +26,23 @@ class App {
     this.updateLanguageUI();
   }
 
+  resolveLang(lang) {
+    if (lang && Object.prototype.hasOwnProperty.call(translations, lang)) return lang;
+    if (lang) console.warn(`Unsupported language "${lang}", falling back to "${DEFAULT_LANG}"`);
+    return DEFAULT_LANG;
+  }
+
   initTelegram() {
-    if (this.tg) {
-      this.tg.ready();
-      this.tg.expand();
-      try {
-        if (this.tg.themeParams && this.tg.themeParams.bg_color) {
-          document.documentElement.style.setProperty('--bg-color', this.tg.themeParams.bg_color);
-          document.documentElement.style.setProperty('--secondary-bg-color', this.tg.themeParams.secondary_bg_color || '#1e293b');
-        }
-      } catch (e) {
-        console.warn('Telegram WebApp themes fallback active');
+    if (!this.tg) return;
+    this.tg.ready();
+    this.tg.expand();
+    try {
+      if (this.tg.themeParams && this.tg.themeParams.bg_color) {
+        document.documentElement.style.setProperty('--bg-color', this.tg.themeParams.bg_color);
+        document.documentElement.style.setProperty('--secondary-bg-color', this.tg.themeParams.secondary_bg_color || '#1e293b');
       }
+    } catch (error) {
+      console.warn('Telegram theme params unavailable, using fallback theme:', error);
     }
   }
 
@@ -40,34 +50,45 @@ class App {
     if (!this.tg?.HapticFeedback) return;
     try {
       if (type === 'impact') this.tg.HapticFeedback.impactOccurred('light');
-      if (type === 'selection') this.tg.HapticFeedback.selectionChanged();
-      if (type === 'notification_success') this.tg.HapticFeedback.notificationOccurred('success');
-      if (type === 'notification_error') this.tg.HapticFeedback.notificationOccurred('error');
-    } catch (e) {}
+      else if (type === 'selection') this.tg.HapticFeedback.selectionChanged();
+      else if (type === 'notification_success') this.tg.HapticFeedback.notificationOccurred('success');
+      else if (type === 'notification_error') this.tg.HapticFeedback.notificationOccurred('error');
+      else console.warn(`Unknown haptic feedback type "${type}"`);
+    } catch (error) {
+      console.debug(`Haptic feedback "${type}" failed:`, error);
+    }
   }
 
   initNav() {
     const navItems = document.querySelectorAll('.nav-item');
+    if (navItems.length === 0) throw new Error('[App] Bottom navigation items are missing from the DOM');
+
     navItems.forEach(item => {
       item.addEventListener('click', () => {
         const targetTab = item.dataset.tab;
+        const targetSection = targetTab ? document.getElementById(targetTab) : null;
+        if (!targetSection) {
+          console.error(`Navigation target "${targetTab}" does not exist, ignoring click`);
+          return;
+        }
+
         navItems.forEach(nav => nav.classList.remove('active'));
         item.classList.add('active');
 
         document.querySelectorAll('.tab-content').forEach(tab => {
           tab.classList.remove('active');
         });
-        document.getElementById(targetTab).classList.add('active');
+        targetSection.classList.add('active');
         this.haptic('selection');
       });
     });
   }
 
   initI18n() {
-    const langBtn = document.getElementById('langToggle');
+    const langBtn = getRequiredElement('langToggle', 'App');
     langBtn.addEventListener('click', () => {
       this.currentLang = this.currentLang === 'uz' ? 'ru' : 'uz';
-      localStorage.setItem('alkimyo_lang', this.currentLang);
+      writeStoredValue(LANG_STORAGE_KEY, this.currentLang);
       this.haptic('impact');
       this.updateLanguageUI();
       this.tableModule.render();
@@ -76,28 +97,33 @@ class App {
   }
 
   t(key) {
-    return translations[this.currentLang][key] || key;
+    return translations[this.currentLang]?.[key] || translations[DEFAULT_LANG][key] || key;
   }
 
   updateLanguageUI() {
+    const dictionary = translations[this.currentLang];
     document.querySelectorAll('[data-i18n]').forEach(el => {
       const key = el.getAttribute('data-i18n');
-      if (translations[this.currentLang][key]) {
-        el.textContent = translations[this.currentLang][key];
+      if (dictionary[key]) {
+        el.textContent = dictionary[key];
+      } else {
+        console.warn(`Missing "${this.currentLang}" translation for key "${key}"`);
       }
     });
 
     document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
       const key = el.getAttribute('data-i18n-placeholder');
-      if (translations[this.currentLang][key]) {
-        el.placeholder = translations[this.currentLang][key];
+      if (dictionary[key]) {
+        el.placeholder = dictionary[key];
+      } else {
+        console.warn(`Missing "${this.currentLang}" placeholder translation for key "${key}"`);
       }
     });
   }
 
   renderFormulasAndReactions() {
-    const rList = document.getElementById('reactionsList');
-    const fList = document.getElementById('formulasList');
+    const rList = getRequiredElement('reactionsList', 'App');
+    const fList = getRequiredElement('formulasList', 'App');
     const lang = this.currentLang;
 
     rList.innerHTML = reactionsData.map(r => `
@@ -116,7 +142,7 @@ class App {
       </div>
     `).join('');
 
-    const rSearch = document.getElementById('reactionSearch');
+    const rSearch = getRequiredElement('reactionSearch', 'App');
     rSearch.oninput = (e) => {
       const q = e.target.value.toLowerCase().trim();
       document.querySelectorAll('.reaction-card').forEach(card => {
@@ -131,6 +157,30 @@ class App {
   }
 }
 
+function showStartupError(error) {
+  const banner = document.getElementById('appError');
+  const message = translations[DEFAULT_LANG].startupError;
+  if (banner) {
+    banner.textContent = `${message} (${error?.message || error})`;
+    banner.classList.remove('hidden');
+  } else {
+    alert(message);
+  }
+}
+
+window.addEventListener('error', (event) => {
+  console.error('Uncaught error:', event.error || event.message);
+});
+
+window.addEventListener('unhandledrejection', (event) => {
+  console.error('Unhandled promise rejection:', event.reason);
+});
+
 window.addEventListener('DOMContentLoaded', () => {
-  new App();
+  try {
+    new App();
+  } catch (error) {
+    console.error('Al-Kimyo failed to start:', error);
+    showStartupError(error);
+  }
 });

@@ -1,27 +1,29 @@
 import { allTests, easyTests, mediumTests, hardTests } from '../data/tests/index.js';
+import { getRequiredElement, getRequiredElements } from '../utils/dom.js';
 
 export class QuizModule {
   constructor(app) {
     this.app = app;
-    this.introCard = document.getElementById('quizIntro');
-    this.playArea = document.getElementById('quizPlay');
-    this.resultCard = document.getElementById('quizResult');
+    this.introCard = getRequiredElement('quizIntro', 'QuizModule');
+    this.playArea = getRequiredElement('quizPlay', 'QuizModule');
+    this.resultCard = getRequiredElement('quizResult', 'QuizModule');
+    this.quizError = getRequiredElement('quizError', 'QuizModule');
 
-    this.startBtn = document.getElementById('startQuizBtn');
-    this.nextBtn = document.getElementById('nextQuestionBtn');
-    this.retryBtn = document.getElementById('retryQuizBtn');
+    this.startBtn = getRequiredElement('startQuizBtn', 'QuizModule');
+    this.nextBtn = getRequiredElement('nextQuestionBtn', 'QuizModule');
+    this.retryBtn = getRequiredElement('retryQuizBtn', 'QuizModule');
 
-    this.timerEl = document.getElementById('quizTimer');
-    this.counterEl = document.getElementById('quizCounter');
-    this.progressFill = document.getElementById('progressFill');
-    this.questionContainer = document.getElementById('questionContainer');
-    this.optionsContainer = document.getElementById('optionsContainer');
+    this.timerEl = getRequiredElement('quizTimer', 'QuizModule');
+    this.counterEl = getRequiredElement('quizCounter', 'QuizModule');
+    this.progressFill = getRequiredElement('progressFill', 'QuizModule');
+    this.questionContainer = getRequiredElement('questionContainer', 'QuizModule');
+    this.optionsContainer = getRequiredElement('optionsContainer', 'QuizModule');
 
-    this.resultScore = document.getElementById('resultScore');
-    this.resultPercentage = document.getElementById('resultPercentage');
-    this.resultFeedback = document.getElementById('resultFeedback');
-    this.resultIcon = document.getElementById('resultIcon');
-    this.levelButtons = document.querySelectorAll('.level-btn');
+    this.resultScore = getRequiredElement('resultScore', 'QuizModule');
+    this.resultPercentage = getRequiredElement('resultPercentage', 'QuizModule');
+    this.resultFeedback = getRequiredElement('resultFeedback', 'QuizModule');
+    this.resultIcon = getRequiredElement('resultIcon', 'QuizModule');
+    this.levelButtons = getRequiredElements('.level-btn', 'QuizModule');
 
     this.selectedLevel = 'all';
     this.sessionQuestions = [];
@@ -58,16 +60,32 @@ export class QuizModule {
     return array;
   }
 
-  prepareQuestions() {
-    let pool = allTests;
-    if (this.selectedLevel === 'easy') pool = easyTests;
-    else if (this.selectedLevel === 'medium') pool = mediumTests;
-    else if (this.selectedLevel === 'hard') pool = hardTests;
+  poolForLevel(level) {
+    const pools = {
+      all: allTests,
+      easy: easyTests,
+      medium: mediumTests,
+      hard: hardTests
+    };
+    const pool = pools[level];
+    if (!Array.isArray(pool) || pool.length === 0) {
+      throw new Error(`[QuizModule] No questions available for level "${level}"`);
+    }
+    return pool;
+  }
 
+  prepareQuestions() {
+    const pool = this.poolForLevel(this.selectedLevel);
     const randomizedPool = this.shuffleArray(pool);
     const selected = randomizedPool.slice(0, 30);
 
-    this.sessionQuestions = selected.map(q => {
+    this.sessionQuestions = selected.map((q, i) => {
+      if (!Array.isArray(q.optionsUz) || !Array.isArray(q.optionsRu) ||
+          q.optionsUz.length !== 4 || q.optionsRu.length !== 4 ||
+          !Number.isInteger(q.correct) || q.correct < 0 || q.correct > 3) {
+        throw new Error(`[QuizModule] Malformed question at index ${i} of level "${this.selectedLevel}"`);
+      }
+
       const permutation = this.shuffleArray([0, 1, 2, 3]);
       const newOptionsUz = permutation.map(idx => q.optionsUz[idx]);
       const newOptionsRu = permutation.map(idx => q.optionsRu[idx]);
@@ -84,7 +102,18 @@ export class QuizModule {
 
   startQuiz() {
     this.app.haptic('impact');
-    this.prepareQuestions();
+
+    try {
+      this.prepareQuestions();
+    } catch (error) {
+      console.error('Unable to start the quiz:', error);
+      this.quizError.textContent = this.app.t('errQuizStart');
+      this.quizError.classList.remove('hidden');
+      this.app.haptic('notification_error');
+      return;
+    }
+
+    this.quizError.classList.add('hidden');
     this.introCard.classList.add('hidden');
     this.resultCard.classList.add('hidden');
     this.playArea.classList.remove('hidden');
@@ -113,6 +142,11 @@ export class QuizModule {
 
   renderQuestion() {
     const q = this.sessionQuestions[this.currentIndex];
+    if (!q) {
+      console.error(`No question at index ${this.currentIndex} of ${this.sessionQuestions.length}, finishing the quiz`);
+      this.finishQuiz();
+      return;
+    }
     const lang = this.app.currentLang;
     this.selectedOption = null;
     this.nextBtn.disabled = true;
@@ -169,7 +203,7 @@ export class QuizModule {
     this.resultCard.classList.remove('hidden');
 
     const total = this.sessionQuestions.length;
-    const percent = Math.round((this.score / total) * 100);
+    const percent = total > 0 ? Math.round((this.score / total) * 100) : 0;
     const dtmScore = (this.score * 3.1).toFixed(1);
 
     this.resultScore.textContent = `${this.score} / ${total} (${dtmScore} Ball)`;
@@ -188,6 +222,8 @@ export class QuizModule {
   }
 
   resetQuiz() {
+    clearInterval(this.timer);
+    this.quizError.classList.add('hidden');
     this.resultCard.classList.add('hidden');
     this.introCard.classList.remove('hidden');
   }
