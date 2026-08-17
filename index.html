@@ -2,6 +2,8 @@
 <html lang="uz">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://telegram.org; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Al-Kimyo | DTM Kimyo</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -25,7 +27,7 @@
     <main class="content-container">
       <section id="tab-table" class="tab-content active">
         <div class="section-controls">
-          <input type="text" id="elementSearch" class="search-input" placeholder="Qidiruv (H, 1, Vodorod)..." data-i18n-placeholder="searchPlaceholder">
+          <input type="text" id="elementSearch" class="search-input" maxlength="60" placeholder="Qidiruv (H, 1, Vodorod)..." data-i18n-placeholder="searchPlaceholder">
           <div class="filter-chips">
             <button class="chip active" data-filter="all" data-i18n="filterAll">Barchasi (118)</button>
             <button class="chip" data-filter="metal" data-i18n="filterMetals">Metall</button>
@@ -95,7 +97,7 @@
           <h2 data-i18n="calcTitle">Molyar Massa Kalkulyatori</h2>
           <p class="section-desc" data-i18n="calcDesc">Kimyoviy formula kiriting (masalan: H2SO4, Fe2(SO4)3, Ca(OH)2, CuSO4*5H2O):</p>
           <div class="calc-input-wrapper">
-            <input type="text" id="formulaInput" class="search-input" placeholder="H2SO4">
+            <input type="text" id="formulaInput" class="search-input" placeholder="H2SO4" maxlength="120" autocomplete="off" spellcheck="false">
             <button id="calcFormulaBtn" class="btn-calc" data-i18n="calcBtn">Hisoblash</button>
           </div>
           <div id="formulaResult" class="calc-result hidden">
@@ -128,7 +130,7 @@
 
       <section id="tab-formulas" class="tab-content">
         <div class="section-controls">
-          <input type="text" id="reactionSearch" class="search-input" placeholder="Reaksiya yoki formulani qidiring..." data-i18n-placeholder="searchReactionPlaceholder">
+          <input type="text" id="reactionSearch" class="search-input" maxlength="120" placeholder="Reaksiya yoki formulani qidiring..." data-i18n-placeholder="searchReactionPlaceholder">
         </div>
         <div class="formula-section-title" data-i18n="reactionsTitle">Muhim Reaksiyalar (DTM)</div>
         <div id="reactionsList" class="reactions-list"></div>
