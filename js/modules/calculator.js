@@ -1,19 +1,20 @@
 import { elementsData } from '../data/elements.js';
+import { byId, onSubmit, show } from '../utils/dom.js';
 
 export class CalculatorModule {
   constructor(app) {
     this.app = app;
-    this.formulaInput = document.getElementById('formulaInput');
-    this.calcFormulaBtn = document.getElementById('calcFormulaBtn');
-    this.formulaResult = document.getElementById('formulaResult');
-    this.resFormula = document.getElementById('resFormula');
-    this.resMass = document.getElementById('resMass');
-    this.compositionBreakdown = document.getElementById('compositionBreakdown');
+    this.formulaInput = byId('formulaInput');
+    this.calcFormulaBtn = byId('calcFormulaBtn');
+    this.formulaResult = byId('formulaResult');
+    this.resFormula = byId('resFormula');
+    this.resMass = byId('resMass');
+    this.compositionBreakdown = byId('compositionBreakdown');
 
-    this.gasMolesInput = document.getElementById('gasMolesInput');
-    this.calcGasBtn = document.getElementById('calcGasBtn');
-    this.gasResult = document.getElementById('gasResult');
-    this.resVolume = document.getElementById('resVolume');
+    this.gasMolesInput = byId('gasMolesInput');
+    this.calcGasBtn = byId('calcGasBtn');
+    this.gasResult = byId('gasResult');
+    this.resVolume = byId('resVolume');
 
     this.atomicMassMap = {};
     elementsData.forEach(e => {
@@ -24,15 +25,8 @@ export class CalculatorModule {
   }
 
   initEvents() {
-    this.calcFormulaBtn.addEventListener('click', () => this.calculateFormula());
-    this.formulaInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this.calculateFormula();
-    });
-
-    this.calcGasBtn.addEventListener('click', () => this.calculateGas());
-    this.gasMolesInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this.calculateGas();
-    });
+    onSubmit(this.calcFormulaBtn, this.formulaInput, () => this.calculateFormula());
+    onSubmit(this.calcGasBtn, this.gasMolesInput, () => this.calculateGas());
   }
 
   parseFormula(formula) {
@@ -139,7 +133,7 @@ export class CalculatorModule {
         </div>
       `).join('');
 
-      this.formulaResult.classList.remove('hidden');
+      show(this.formulaResult);
     } catch (e) {
       alert(this.app.t('invalidFormula'));
     }
@@ -152,6 +146,6 @@ export class CalculatorModule {
     this.app.haptic('impact');
     const volume = (moles * 22.4).toFixed(3);
     this.resVolume.textContent = `${volume} Litr (dm³)`;
-    this.gasResult.classList.remove('hidden');
+    show(this.gasResult);
   }
 }

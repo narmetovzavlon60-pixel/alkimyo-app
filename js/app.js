@@ -4,11 +4,14 @@ import { CalculatorModule } from './modules/calculator.js';
 import { QuizModule } from './modules/quiz.js';
 import { reactionsData } from './data/reactions.js';
 import { formulasData } from './data/formulas.js';
+import { byId, queryAll, filterByText, initToggleGroup } from './utils/dom.js';
+import { DEFAULT_LANG, localized } from './utils/lang.js';
+import { infoCardHtml } from './utils/templates.js';
 
 class App {
   constructor() {
     this.tg = window.Telegram?.WebApp || null;
-    this.currentLang = localStorage.getItem('alkimyo_lang') || 'uz';
+    this.currentLang = localStorage.getItem('alkimyo_lang') || DEFAULT_LANG;
     this.initTelegram();
     this.initNav();
     this.initI18n();
@@ -47,24 +50,17 @@ class App {
   }
 
   initNav() {
-    const navItems = document.querySelectorAll('.nav-item');
-    navItems.forEach(item => {
-      item.addEventListener('click', () => {
-        const targetTab = item.dataset.tab;
-        navItems.forEach(nav => nav.classList.remove('active'));
-        item.classList.add('active');
-
-        document.querySelectorAll('.tab-content').forEach(tab => {
-          tab.classList.remove('active');
-        });
-        document.getElementById(targetTab).classList.add('active');
-        this.haptic('selection');
+    initToggleGroup(queryAll('.nav-item'), (item) => {
+      queryAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
       });
+      byId(item.dataset.tab).classList.add('active');
+      this.haptic('selection');
     });
   }
 
   initI18n() {
-    const langBtn = document.getElementById('langToggle');
+    const langBtn = byId('langToggle');
     langBtn.addEventListener('click', () => {
       this.currentLang = this.currentLang === 'uz' ? 'ru' : 'uz';
       localStorage.setItem('alkimyo_lang', this.currentLang);
@@ -80,53 +76,39 @@ class App {
   }
 
   updateLanguageUI() {
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-      const key = el.getAttribute('data-i18n');
-      if (translations[this.currentLang][key]) {
-        el.textContent = translations[this.currentLang][key];
-      }
-    });
+    this.applyTranslations('data-i18n', (el, text) => { el.textContent = text; });
+    this.applyTranslations('data-i18n-placeholder', (el, text) => { el.placeholder = text; });
+  }
 
-    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
-      const key = el.getAttribute('data-i18n-placeholder');
-      if (translations[this.currentLang][key]) {
-        el.placeholder = translations[this.currentLang][key];
-      }
+  applyTranslations(attribute, assign) {
+    queryAll(`[${attribute}]`).forEach(el => {
+      const text = translations[this.currentLang][el.getAttribute(attribute)];
+      if (text) assign(el, text);
     });
   }
 
   renderFormulasAndReactions() {
-    const rList = document.getElementById('reactionsList');
-    const fList = document.getElementById('formulasList');
     const lang = this.currentLang;
 
-    rList.innerHTML = reactionsData.map(r => `
-      <div class="reaction-card">
-        <div class="reaction-eq">${r.equation}</div>
-        <div style="font-weight: 600; font-size: 13px; margin: 2px 0;">${lang === 'uz' ? r.nameUz : r.nameRu}</div>
-        <div class="reaction-desc">${lang === 'uz' ? r.descUz : r.descRu}</div>
-      </div>
-    `).join('');
+    byId('reactionsList').innerHTML = reactionsData.map(r => infoCardHtml({
+      cls: 'reaction',
+      title: localized(r, 'name', lang),
+      code: r.equation,
+      desc: localized(r, 'desc', lang),
+      codeFirst: true
+    })).join('');
 
-    fList.innerHTML = formulasData.map(f => `
-      <div class="formula-card">
-        <div style="font-weight: 600; font-size: 13px; margin-bottom: 2px;">${lang === 'uz' ? f.titleUz : f.titleRu}</div>
-        <div class="formula-eq">${f.formula}</div>
-        <div class="formula-desc">${lang === 'uz' ? f.descUz : f.descRu}</div>
-      </div>
-    `).join('');
+    byId('formulasList').innerHTML = formulasData.map(f => infoCardHtml({
+      cls: 'formula',
+      title: localized(f, 'title', lang),
+      code: f.formula,
+      desc: localized(f, 'desc', lang)
+    })).join('');
 
-    const rSearch = document.getElementById('reactionSearch');
-    rSearch.oninput = (e) => {
+    byId('reactionSearch').oninput = (e) => {
       const q = e.target.value.toLowerCase().trim();
-      document.querySelectorAll('.reaction-card').forEach(card => {
-        const text = card.textContent.toLowerCase();
-        card.style.display = text.includes(q) ? 'block' : 'none';
-      });
-      document.querySelectorAll('.formula-card').forEach(card => {
-        const text = card.textContent.toLowerCase();
-        card.style.display = text.includes(q) ? 'block' : 'none';
-      });
+      filterByText('.reaction-card', q);
+      filterByText('.formula-card', q);
     };
   }
 }
